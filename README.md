@@ -68,3 +68,7 @@ easysub logout
 ## Connect an AI assistant
 
 Add `https://easyssub.com/developer-api/mcp` as a remote MCP server using Streamable HTTP and OAuth. Select a project and approve individual jobs in [Developer Center](https://easyssub.com/workspaces/developer-center). You can revoke access there. See [agent.md](agent.md) for the workflow. Never paste credentials into a chat.
+
+## AI agents
+
+[Install the EasySub skill](https://github.com/EasySubtitle/skills) or [connect through MCP](https://easyssub.com/developers/#mcp).

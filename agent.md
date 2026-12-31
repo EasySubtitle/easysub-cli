@@ -2,6 +2,21 @@
 
 Use a project authorized by the user to generate, translate, and download subtitles. The user must sign in to EasySub and grant access to one project. Do not ask for passwords, API keys, codes, cookies or tokens in chat.
 
+## Choose a workflow
+
+[Developer guide](https://easyssub.com/developers/) · [CLI source](https://github.com/EasySubtitle/easysub-cli) · [Agent skill](https://github.com/EasySubtitle/skills)
+
+- Local MP4: use the CLI to upload the full file to EasySub for cloud processing. This is not offline transcription.
+- Existing project: connect a remote MCP client with OAuth. Ask for the subtitle languages and desired output before submitting work.
+- Server automation: use the REST API with a project key kept on the server.
+- For compatible local agents, install only when requested. Run `npx skills add EasySubtitle/skills --skill easysub` and select the intended client. Installing a skill does not authorize a project.
+
+## Example request
+
+"Translate my Japanese subtitle track to English. Show me the cost before you start. Download both languages in one SRT."
+
+If the project already has the requested source track, skip transcription. Never submit a job to test a connection. Check balance first.
+
 ## Connect
 
 - Workbench https://easyssub.com/workspaces/projects
@@ -39,3 +54,22 @@ Use `easysub generate 123 --from en-US` to request a quote. Only after explicit 
 ## REST clients
 
 Use a server-side Bearer key created for one project. Keys start read-only. Set a seconds budget in Developer Center to quote and submit. GET /balance, GET /projects, GET /projects/{id}/tracks and GET /projects/{id}/tracks/{track_id} read metadata. POST /quotes with JSON {"operation":"transcribe","project_id":123,"source_language":"ja-JP"}. POST /jobs with quote_id and max_seconds plus an Idempotency-Key header. Reuse that key on retries. GET /jobs/{job_id} returns status. POST /deliveries with project_id, track_id, version, format, content and order (original_first or translation_first). Use the latest version from the track detail. Revoke unused access from Developer Center.
+
+## CLI example for an existing project
+
+After login, replace the example IDs with the authorized project and track IDs. The first translation command only quotes.
+
+```sh
+easysub balance
+easysub projects
+easysub translate 123 --track 456 --to en-US
+```
+
+Only after approval, run the same translation command with `--max-seconds N` set to the approved amount. When it succeeds, use the translated track ID in place of 789.
+
+```sh
+easysub download 123 --track 789 --format srt --content bilingual --out interview.srt
+easysub download 123 --track 789 --format ass --content bilingual --out interview.ass
+```
+
+Check the exit status before using the result. On failure, report the error without credentials. If a job is pending, check its status rather than starting another job. Do not claim a file was exported until the download succeeds.
