@@ -1,0 +1,761 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EasySub project API",
+    "version": "1.0.0",
+    "description": "Existing authorized projects only. Use the CLI for browser-approved uploads. Keep bearer credentials on your server. Use different source and target languages. Only submit an eligible quote with zero cash cost and an approved seconds cap. A pending charge is a reservation."
+  },
+  "servers": [
+    {
+      "url": "https://easyssub.com/developer-api/v1"
+    }
+  ],
+  "security": [
+    {
+      "projectKey": []
+    }
+  ],
+  "paths": {
+    "/balance": {
+      "get": {
+        "operationId": "getBalance",
+        "summary": "Read available workspace seconds",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read available workspace seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "balance_seconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "balance_seconds"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List permitted projects",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List permitted projects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Project"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/tracks": {
+      "get": {
+        "operationId": "listTracks",
+        "summary": "List tracks",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List tracks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tracks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Track"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/tracks/{track_id}": {
+      "get": {
+        "operationId": "getTrack",
+        "summary": "Read the current version before translating or downloading",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current version before translating or downloading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "track": {
+                      "$ref": "#/components/schemas/Track"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "track",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quotes": {
+      "post": {
+        "operationId": "quote",
+        "summary": "Price one operation without reserving time",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Price one operation without reserving time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "operationId": "submit",
+        "summary": "Reserve approved seconds and queue a job",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{12,128}$"
+            },
+            "description": "Use quote_id. Retry only with the same key and body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quote_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  },
+                  "max_seconds": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "quote_id",
+                  "max_seconds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Reserve approved seconds and queue a job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "operationId": "getJob",
+        "summary": "Poll until succeeded or failed",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Poll until succeeded or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/deliveries": {
+      "post": {
+        "operationId": "exportTrack",
+        "summary": "Download one authorized subtitle file",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Delivery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Download one authorized subtitle file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check error. 401 reauthorize, 402 export entitlement, 403 scope, 404 unknown project, 409 check version or active job, 422 invalid input. Do not resubmit blindly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "projectKey": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Track": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "original_language": {
+            "type": "string"
+          },
+          "translate_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": []
+      },
+      "QuoteRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "transcribe"
+                ]
+              },
+              "project_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source_language": {
+                "type": "string",
+                "enum": [
+                  "en-US",
+                  "ja-JP",
+                  "ko-KR",
+                  "zh-CN"
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "project_id",
+              "source_language"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "transcribe_translate"
+                ]
+              },
+              "project_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source_language": {
+                "type": "string",
+                "enum": [
+                  "en-US",
+                  "ja-JP",
+                  "ko-KR",
+                  "zh-CN"
+                ]
+              },
+              "target_language": {
+                "type": "string",
+                "enum": [
+                  "zh-Hans",
+                  "en",
+                  "ja",
+                  "ko",
+                  "fr",
+                  "es"
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "project_id",
+              "source_language",
+              "target_language"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "translate_track"
+                ]
+              },
+              "project_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source_language": {
+                "type": "string",
+                "enum": [
+                  "en-US",
+                  "ja-JP",
+                  "ko-KR",
+                  "zh-CN"
+                ]
+              },
+              "target_language": {
+                "type": "string",
+                "enum": [
+                  "zh-Hans",
+                  "en",
+                  "ja",
+                  "ko",
+                  "fr",
+                  "es"
+                ]
+              },
+              "track_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "project_id",
+              "source_language",
+              "target_language",
+              "track_id",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Quote": {
+        "type": "object",
+        "properties": {
+          "quote_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "project_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "debit_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "usd_cents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "balance_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "balance_after_seconds": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "quote_id",
+          "eligible",
+          "debit_seconds"
+        ]
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "operation": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "phase": {
+            "type": "string"
+          },
+          "track_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "charged_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refunded_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "job_id",
+          "state"
+        ]
+      },
+      "Delivery": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "track_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target",
+              "bilingual"
+            ]
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "original_first",
+              "translation_first"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "srt",
+              "ass",
+              "txt",
+              "vtt"
+            ]
+          }
+        },
+        "required": [
+          "project_id",
+          "track_id",
+          "version",
+          "content",
+          "order",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

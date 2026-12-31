@@ -1,5 +1,9 @@
 # EasySub for AI assistants
 
+For CLI 0.3.0+, see [client setup](clients/README.md), [project REST API](openapi.json) and [code examples](examples/README.md). Use npm for the current CLI. Older ZIP builds may not support caption.
+
+With explicit upload permission, run `easysub caption interview.mp4 --from en-US --to zh-Hans --bilingual`. Have the user open each private authorization prompt in a new tab. In automation omit the budget to get a quote. After approval, use the returned project ID with the same language flags and an approved --max-seconds cap. This is one combined job. On download failure use `easysub caption PROJECT --resume JOB --bilingual --out recovered.srt`. Do not re-upload or start a second job.
+
 Use a project authorized by the user to generate, translate, and download subtitles. The user must sign in to EasySub and grant access to one project. Do not ask for passwords, API keys, codes, cookies or tokens in chat.
 
 ## Choose a workflow
@@ -62,7 +66,7 @@ After login, replace the example IDs with the authorized project and track IDs. 
 ```sh
 easysub balance
 easysub projects
-easysub translate 123 --track 456 --to en-US
+easysub translate 123 --track 456 --to en
 ```
 
 Only after approval, run the same translation command with `--max-seconds N` set to the approved amount. When it succeeds, use the translated track ID in place of 789.

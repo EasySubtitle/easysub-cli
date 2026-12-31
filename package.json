@@ -1,6 +1,7 @@
 {
   "name": "@easysub/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "scripts": {"test": "node --test caption.test.mjs"},
   "type": "module",
   "bin": {
     "easysub": "./easysub.mjs"
@@ -11,7 +12,10 @@
   "description": "Upload an MP4 to EasySub, create a project, and generate, translate and export subtitles.",
   "files": [
     "easysub.mjs",
-    "agent.md"
+    "agent.md",
+    "openapi.json",
+    "clients",
+    "examples"
   ],
   "homepage": "https://easyssub.com/workspaces/developer-center",
   "license": "UNLICENSED",

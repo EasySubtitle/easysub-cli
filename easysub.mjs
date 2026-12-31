@@ -6,8 +6,12 @@ import { parseArgs } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
+import { createInterface } from 'node:readline/promises'
+import { extname } from 'node:path'
 
 const help = 'EasySub CLI · Sign in with easysub login\n'+
+'  caption VIDEO.mp4|PROJECT --from en-US [--to zh-Hans --bilingual] [--format srt|ass|vtt|txt] [--out FILE] [--max-seconds N]\n'+
+'  caption PROJECT --resume JOB [--format srt|ass|vtt|txt] [--out FILE] [--bilingual]\n'+
 '  login [--code-stdin] | logout | balance | projects | tracks PROJECT\n'+
   '  upload VIDEO.mp4 (approve one new project in the workbench)\n  generate PROJECT --from en-US [--to zh-Hans] [--max-seconds 15]\n'+
 '  translate PROJECT --track ID --to zh-Hans [--max-seconds 15]\n  status JOB\n'+
@@ -21,16 +25,59 @@ function number(s) {
   return Number(s)
 }
 const hash = bytes=>createHash('sha256').update(bytes).digest('hex')
-async function main() {
-  const {positionals:[cmd,arg,...rest],values:v}=parseArgs({allowPositionals:true,options})
+async function caption(arg,v) {
+  const local=/\.mp4$/i.test(arg), format=v.format||'srt'
+  const out=v.out||arg.slice(0,local?-4:undefined)+'.'+format
+  const cap=v['max-seconds']
+  if(cap!==undefined && cap!=='0') number(cap)
+  assert(['srt','ass','txt','vtt'].includes(format)&&extname(out).toLowerCase()==='.'+format,'Check format and output extension')
+  assert(v.resume ? !local && !v.from && !v.to && cap===undefined : v.from && (!v.bilingual || v.to),'Check source, target and resume options')
+  assert(!v['translation-first']||v.bilingual,'Use --translation-first with --bilingual')
+  if(!v.resume){
+    assert(['en-US','zh-CN','ja-JP','ko-KR'].includes(v.from),'Unsupported source language')
+    if(v.to!==undefined)assert(['zh-Hans','en','ja','ko','fr','es'].includes(v.to)&&v.to.split('-')[0]!==v.from.split('-')[0],'Invalid translation direction')
+  }
+  await fs.lstat(out).then(()=>{throw Error('Output exists')},e=>{if(e.code!=='ENOENT')throw e})
+  let pid=local?undefined:number(arg), job,jobId
+  try{
+    if(local){
+      assert(!process.env.EASYSUB_API_KEY&&!process.env.EASYSUB_TOKEN,'For a project key use caption PROJECT')
+      pid=number(String((await main(['upload','--',arg],true)).project_id))
+      console.error('Authorize project #'+pid)
+      await main(['login'])
+    }
+    const id=String(pid)
+    if(v.resume){
+      job=await main(['status',v.resume])
+      assert(Number(job.pid)===pid,'Job belongs to a different project')
+    }else{
+      job=await main(['generate',id,'--from',v.from,...(v.to?['--to',v.to]:[]),
+        ...(cap!==undefined?['--max-seconds',cap]:[])],true,id=>{jobId=id})
+      if(job.quote_id && !job.job_id)return {...job,submitted:false}
+    }
+    if(job.state!=='succeeded'||!job.track_id){process.exitCode=1;return job}
+    const result=await main(['download',id,'--track',String(number(String(job.track_id))),'--format',format,'--out='+out,
+      ...(v.bilingual?['--content','bilingual']:v.to||job.operation==='transcribe_translate'||job.operation==='translate_track'?['--content','target']:[]),
+      ...(v['translation-first']?['--translation-first']:[])])
+    return {project_id:pid,job_id:job.job_id,track_id:job.track_id,charged_seconds:job.charged_seconds,...result}
+  }catch(e){
+    e.project_id=pid
+    e.job_id=jobId||v.resume
+    if(pid)console.error('Project #'+pid+'. Do not upload again.',e.job_id?'Check status '+e.job_id+' before resuming.':'Check project status before retrying.')
+    throw e
+  }
+}
+async function main(args=process.argv.slice(2),interactive=false,onJob) {
+  const {positionals:[cmd,arg,...rest],values:v}=parseArgs({args,allowPositionals:true,options:{...options,bilingual:{type:'boolean'},resume:{type:'string'}}})
   if (!cmd || v.help || cmd==='help') return console.log(help)
-  const allowed = {login:['code-stdin'],balance:[],projects:[],tracks:[],logout:[],upload:[],status:[],
+  const allowed = {caption:['from','to','format','out','bilingual','translation-first','max-seconds','resume'],login:['code-stdin'],balance:[],projects:[],tracks:[],logout:[],upload:[],status:[],
     generate:['from','to','max-seconds'],translate:['track','to','max-seconds'],
     download:['track','content','format','out','translation-first']}
   assert(Object.hasOwn(allowed,cmd) && Object.keys(v).every(k=>allowed[cmd].includes(k)) &&
     !rest.length && Boolean(arg)===!['login','balance','projects','logout'].includes(cmd),'Invalid arguments. See --help')
   const base=process.env.EASYSUB_API || 'https://easyssub.com/developer-api'
   assert(base==='https://easyssub.com/developer-api' || /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base),'Use EasySub HTTPS or a loopback test server')
+  if(cmd==='caption')return caption(arg,v)
   const dir=process.env.EASYSUB_HOME || join(homedir(),base.startsWith('https:')?'.easysub':'.easysub-dev')
   const file=join(dir,hash(base)+'.json')
   let token
@@ -129,7 +176,7 @@ async function main() {
       }
     }finally{await file.close()}
     const result=await call('upload_v2/complete',{upload_id:id})
-    if(productionUpload)console.error('Run easysub login and select the new project #'+result.project_id)
+    if(productionUpload&&!interactive)console.error('Run easysub login and select the new project #'+result.project_id)
     return result
   }
   const project_id=number(arg)
@@ -155,12 +202,22 @@ async function main() {
   }
   if(v.to) spec.target_language=v.to
   const quote=await call('quotes',spec)
+  if(interactive)assert(quote.project_id===project_id&&quote.operation===spec.operation&&Number.isSafeInteger(quote.debit_seconds)&&quote.debit_seconds>=0,'Unexpected quote')
+  if(interactive && v['max-seconds']===undefined && process.stdin.isTTY && process.stderr.isTTY && quote.eligible && quote.usd_cents===0){
+    const rl=createInterface({input:process.stdin,output:process.stderr})
+    try{
+      const answer=await rl.question('Project #'+project_id+' '+spec.operation+' '+v.from+(v.to?' → '+v.to:'')+' · '+quote.debit_seconds+' seconds. Type YES to submit: ')
+      if(answer==='YES')v['max-seconds']=String(quote.debit_seconds)
+    }finally{rl.close()}
+  }
   if(v['max-seconds']===undefined) return quote
   const cap=v['max-seconds']==='0'?0:number(v['max-seconds'])
   assert(quote.eligible && quote.usd_cents===0 && quote.debit_seconds<=cap,quote.reason || 'Quote exceeds cap')
   console.error('Quote',quote.debit_seconds,'seconds')
   const body={quote_id:quote.quote_id,max_seconds:quote.debit_seconds}
   let job=await call('jobs',body,{'Idempotency-Key':quote.quote_id})
+  onJob?.(job.job_id)
+  if(interactive)console.error('Job',job.job_id,'· Check status before retrying')
   const until=Date.now()+Math.max(300000,Math.min(29100000,(Number(quote.duration_seconds)||0)*2000+300000))
   let previous=''
   while(['queued','running'].includes(job.state)){
@@ -175,5 +232,5 @@ async function main() {
   return job
 }
 main().then(result=>{if(result)console.log(JSON.stringify(result))})
-.catch(e=>{console.error(e.message); process.exitCode=1})
+.catch(e=>{console.error(e.message);if(process.argv[2]==='caption')console.log(JSON.stringify({ok:false,project_id:e.project_id,job_id:e.job_id,error:{message:e.message}}));process.exitCode=1})
 

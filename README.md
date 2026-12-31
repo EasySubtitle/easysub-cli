@@ -11,7 +11,24 @@ npm install -g @easysub/cli
 easysub --help
 ```
 
-For the [ZIP](https://easyssub.com/static/easysub-agent-v1/cli.zip) or a source checkout, use `node easysub.mjs` in place of `easysub`.
+## One video to bilingual SRT (0.3.0+)
+
+```sh
+easysub caption interview.mp4 --from en-US --to zh-Hans --bilingual --out interview.srt
+```
+
+Approve the upload, then open the second URL in a new tab and select the new project ID printed by the CLI. This replaces the saved project session. Review the combined quote and type YES to start. Without an interactive terminal or an explicit budget, this command uploads and quotes only. Use the returned project ID for the next step. Do not upload twice.
+
+For an already authorized project, run just one of these commands. The first permits up to 60 seconds of workspace time. The second checks an existing job and exports it without submitting another job.
+
+```sh
+easysub caption 123 --from en-US --to zh-Hans --bilingual --max-seconds 60
+easysub caption 123 --resume JOB_ID --format ass --bilingual --out interview.ass
+```
+
+Omit `--to` and `--bilingual` for transcription only. With a target, the default is translation only. Repeat your format and language layout flags when resuming. A project key works for project IDs only. A 402 requires export access. Use a new output name. Results are JSON on stdout, prompts and progress go to stderr. Keep authorization links private.
+
+[OpenAPI 3.1](openapi.json) · [Node and Python examples](examples/README.md) · [Codex, Cursor and VS Code](clients/README.md)
 
 ## Create a project from a video
 
