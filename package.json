@@ -1,6 +1,6 @@
 {
   "name": "@easysub/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "easysub": "./easysub.mjs"
@@ -8,7 +8,7 @@
   "engines": {
     "node": ">=22"
   },
-  "description": "Generate, translate and export subtitles for a project in your EasySub workspace.",
+  "description": "Upload an MP4 to EasySub, create a project, and generate, translate and export subtitles.",
   "files": [
     "easysub.mjs",
     "agent.md"

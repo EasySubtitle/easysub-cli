@@ -1,6 +1,6 @@
 # EasySub for AI assistants
 
-Use the user's existing EasySub project to generate, translate, and download subtitles. The user must sign in to EasySub and grant access to one project. Do not ask for passwords, API keys, codes, cookies or tokens in chat.
+Use a project authorized by the user to generate, translate, and download subtitles. The user must sign in to EasySub and grant access to one project. Do not ask for passwords, API keys, codes, cookies or tokens in chat.
 
 ## Connect
 
@@ -11,9 +11,22 @@ Use the user's existing EasySub project to generate, translate, and download sub
 - CLI https://easyssub.com/static/easysub-agent-v1/cli.zip (Node 22+, unzip and use node easysub.mjs --help)
 - Skill https://easyssub.com/static/easysub-agent-v1/skill.zip
 
-Use a custom remote MCP connector in a supported client. Follow its browser prompt, verify the destination and select the intended project. Client support depends on plan and administrator settings. No public app listing is required for a custom connection. If the client cannot complete OAuth, use the CLI on a trusted local machine. The user runs node easysub.mjs login themselves. Upload new media in the workbench before connecting. Do not fetch arbitrary URLs or upload files to other services.
+Use a custom remote MCP connector in a supported client. Follow its browser prompt, verify the destination and select the intended project. Client support depends on plan and administrator settings. No public app listing is required for a custom connection. If the client cannot complete OAuth, use the CLI on a trusted local machine. The user runs node easysub.mjs login themselves. For new media, create the project in the workbench or follow the CLI steps below before connecting MCP. Do not fetch arbitrary URLs or upload files to other services.
 
-## Example
+## Upload a local MP4 with the CLI
+
+Install Node.js 22 or later and run `npm install -g @easysub/cli`. See [GitHub](https://github.com/EasySubtitle/easysub-cli) for the source. MCP itself cannot read a local file.
+
+1. Only send a file the user has chosen for upload to EasySub. Run `easysub upload "video.mp4"`. Use an MP4 with video and audio, 1 second to 4 hours, up to 4 GiB. The CLI reads the file locally to compute SHA-256.
+2. Keep the command running. The user signs in to easyssub.com, checks the file size and SHA-256 against the terminal and approves one upload. Never approve an unexpected request. Keep approval links private.
+3. The CLI uploads the file in parts and creates one project. Report the returned project_id. Uploading uses no subtitle time. If interrupted, check Projects before starting a fresh upload, which can create another project.
+4. Run `easysub login` and choose that project ID, then check `easysub projects`. The upload approval does not grant access to project data. For MCP, connect the client separately and choose the same project.
+
+## CLI billing
+
+Use `easysub generate 123 --from en-US` to request a quote. Only after explicit approval, repeat with `--max-seconds N` using the authorized limit. If the job is interrupted, run `easysub status JOB_ID` before trying again. Translation and export have separate eligibility checks. Run `easysub logout` when done.
+
+## MCP example
 
 "Show me the cost of translating my Japanese subtitles to English, then give me a bilingual SRT."
 

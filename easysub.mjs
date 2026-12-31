@@ -4,12 +4,12 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 
 const help = 'EasySub CLI · Sign in with easysub login\n'+
 '  login [--code-stdin] | logout | balance | projects | tracks PROJECT\n'+
-'  upload VIDEO.mp4 (local test only)\n  generate PROJECT --from en-US [--to zh-Hans] [--max-seconds 15]\n'+
+  '  upload VIDEO.mp4 (approve one new project in the workbench)\n  generate PROJECT --from en-US [--to zh-Hans] [--max-seconds 15]\n'+
 '  translate PROJECT --track ID --to zh-Hans [--max-seconds 15]\n  status JOB\n'+
 '  download PROJECT --track ID --format srt --out FILE [--content source|target|bilingual] [--translation-first]\n'+
 'Without --max-seconds, generate and translate only quote.'
@@ -45,7 +45,7 @@ async function main() {
       assert(response.headers.get('content-type')?.startsWith('application/octet-stream'),'Bad attachment')
       return Buffer.from(await response.arrayBuffer())
     }
-    const value=await response.json()
+    const value=await response.json().catch(()=>{throw Error('Unexpected gateway response (HTTP '+response.status+')')})
     assert(response.ok,value.error || 'HTTP '+response.status)
     return value
   }
@@ -72,7 +72,8 @@ async function main() {
     await fs.rename(tmp,file)
     return {authorized:true,expires:session.expires}
   }
-  const injected=process.env.EASYSUB_API_KEY || process.env.EASYSUB_TOKEN
+  const productionUpload=cmd==='upload' && base.startsWith('https:')
+  const injected=productionUpload ? randomBytes(32).toString('hex') : process.env.EASYSUB_API_KEY || process.env.EASYSUB_TOKEN
   const session=injected ? {token:injected,expires:Infinity} :
     JSON.parse(await fs.readFile(file,'utf8').catch(()=>{throw Error('Login required')}))
   token=session.token
@@ -89,13 +90,24 @@ async function main() {
     return call('jobs/'+arg)
   }
   if(cmd==='upload'){
-    assert(!base.startsWith('https:'),'Upload in the workbench first, then authorize that project.')
     const stat=await fs.stat(arg)
     assert(stat.isFile() && /\.mp4$/i.test(arg) && stat.size>0,'Expected a nonempty MP4')
+    assert(!productionUpload || stat.size<=4*1024**3,'Maximum upload: 4 GiB')
     const sha=createHash('sha256')
     for await(const block of createReadStream(arg)) sha.update(block)
     const checksum=sha.digest('hex')
-    const init=await call('upload_v2/init',{size:stat.size,sha256:checksum})
+    if(productionUpload){
+      console.error('Approve only your own upload. Check file size and SHA-256:',stat.size,checksum)
+      console.error('https://easyssub.com/workspaces/developer-center#upload.'+hash(token)+'.'+stat.size+'.'+checksum)
+    }
+    let init
+    for(let attempt=0; ;attempt++){
+      try {init=await call('upload_v2/init',{size:stat.size,sha256:checksum});break}
+      catch(e){
+        if(!productionUpload || e.message!=='upload_403' || attempt>=119)throw e
+        await sleep(2500)
+      }
+    }
     const id=init.upload_id
     assert(/^[a-f0-9]{32}$/.test(id) && init.part_size>0 && init.part_size<=32*1024*1024,'Bad upload session')
     const {uploaded_parts}=await call('upload_v2/status',{upload_id:id})
@@ -116,7 +128,9 @@ async function main() {
         console.error('Uploaded part',i+1,'of',init.total_parts)
       }
     }finally{await file.close()}
-    return call('upload_v2/complete',{upload_id:id})
+    const result=await call('upload_v2/complete',{upload_id:id})
+    if(productionUpload)console.error('Run easysub login and select the new project #'+result.project_id)
+    return result
   }
   const project_id=number(arg)
   const path='projects/'+project_id+'/tracks'
