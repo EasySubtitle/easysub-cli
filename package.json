@@ -1,0 +1,26 @@
+{
+  "name": "@easysub/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "easysub": "./easysub.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "description": "Generate, translate and export subtitles for a project in your EasySub workspace.",
+  "files": [
+    "easysub.mjs",
+    "agent.md"
+  ],
+  "homepage": "https://easyssub.com/workspaces/developer-center",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EasySubtitle/easysub-cli.git"
+  }
+}
