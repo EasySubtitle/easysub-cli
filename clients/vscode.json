@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "easysub": {
+      "type": "http",
+      "url": "https://easyssub.com/developer-api/mcp"
+    }
+  }
+}
